@@ -142,3 +142,13 @@
 - 截图 docs/screenshots/v519/quickpanel-reminder-markers-rose_moon.png。
 - 新增测试：weekly 顺延恰好 7 天、标注三态、（此前）失活关闭等；全量 **569 passed**（唯一红点
   仍是并行线半成品图库测试 2 项）。
+
+## 2026-11-27（未决项，交接给新会话）
+
+### 开机自启写不进去（用户要求开启，未完成）
+- 现象：`autostart.set_enabled(True)` 写 HKCU Run 的 DesktopPet 值成功（同进程回读 True），
+  **数秒内即被删除**（reg query 复查值消失；Run 键下还存在 `LenovoDisabled` 子键）。
+- 疑似：联想电脑管家/启动管理类软件把 `pythonw main.py` 形态的自启当威胁清除；
+  也可能是安全软件。下一步：①改用**任务计划程序**（schtasks /create，登录时触发，
+  绕过 Run 键）或 ②引导用户在联想电脑管家里把 DesktopPet 设为允许。
+- config 里 autostart_enabled 当前为 True（与注册表状态不一致，修复后即对齐）。
