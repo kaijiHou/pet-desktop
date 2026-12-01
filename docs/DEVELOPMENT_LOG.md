@@ -1334,3 +1334,43 @@ Git commit SHA 与 Artifact ZIP SHA256 必须分开标注，禁止"candidate SHA
 - QuickPanel 提醒行：重复类型标注 + 今天/过期高亮；service 新增 weekly；到期弹泡 30s 轮询安全网
   （精确定时器曾静默失灵：2026-11-04 15:11 桂珍生日未弹，服务层重放正常，定时层问题）；
   到期后 +30/+60 分钟重弹两次。明细见 docs/CHANGES.md 2026-11-04 节。
+
+## 2026-12-01 - 开机自启改任务计划程序（探针先行）+ 日历流光边框与备注红点
+
+### 自启：探针先行，代码跟上
+- 教训变现：上一会话对"Run 键被谁删"只有推测（LenovoDisabled 子键），本次不直接写实现，
+  先花十分钟用**与应用同权限**（Medium 完整级）的探针注册一个真实 pythonw 形态的
+  LogonTrigger 任务，+60s 复查存活——机制层面确认"任务计划程序这条路管家不动手"，
+  再写正式代码。探针用完即删（点名 schtasks /Delete）。
+- ctypes 取当前用户 SID 踩坑：`GetCurrentProcess()` 的伪句柄（-1）经 ctypes 默认
+  c_int 传参在 x64 上被截断 → OpenProcessToken 报 error 6 INVALID_HANDLE。
+  必须**显式设 argtypes/restype**（HANDLE 是 c_void_p）。修完 SID 稳定返回。
+- schtasks /XML 的 Settings 节点**顺序敏感**：我编的 `StopOnGoingIdle` 不是合法节点
+  （报"任务 XML 包含意外节点"），正确组合是 `StopIfGoingOnBatteries` + 
+  `IdleSettings/StopOnIdleEnd`，且各节点必须按 schema 顺序排列。
+- 环境坑：Git Bash 会把 `/Create` `/TN` 这类斜杠参数转义成路径（`D:/Git/Create`），
+  **schtasks 一律经 pwsh 调用**；验证禁用态时发现本地化输出是"禁用"，
+  `_task_disabled` 同时识别"禁用"与"Disabled"。
+- 真机证据链：注册 ok=True → is_enabled=True → /DISABLE 后 False → /ENABLE 后 True →
+  +60s 复查仍在 → reconcile 对齐态空转。**重启验证留给用户**，如实记 NOT TESTED。
+
+### 流光边框：红线之内找活路
+- 需求是"白边改流光"。半透明顶层禁 Python paintEvent 是 KI-26 真机 crash 定罪过的红线，
+  不能在 ModernDialog 上画。出路：**画在 dialog 内部子控件上**——cards.py 的
+  SettingsSwitch.paintEvent 在生产里跑了很久，子控件 paint 是被验证过的先例。
+- FlowBorder 三件保险：创建即挂父（弹窗风暴铁律）；WA_TransparentForMouseEvents 不挡
+  点击；setMask 限定 20px 环带——每帧只重绘边缘一圈而不是整窗（半透明窗口全帧重合成
+  是真实的笔记本 CPU 开销）。PyQt5 的 QRegion **不收 QPainterPath**（TypeError），
+  圆角 mask 做不成，改矩形环 mask、内孔留 20px 把圆角包住，避免角落静止成"死色"。
+- 调色两连踩坑：第一版用 `palette()` 的 info/danger/warn——resolve_palette 把这些键
+  **对比度压黑成文字色**（mint 的 warn=#0a0600 近黑），环上出现"脏阴影"段；改取
+  `all_skins()` raw 色（日历格子同源）。亮皮再往白混 30% 保粉彩；暗皮原色效果已很好
+  （moonlit_coast 蓝紫→琥珀）。0.35 混白过白，0.70 才对。
+- 离屏验证方法：QT_QPA_PLATFORM=offscreen **缺字体**（文字/圆点全不渲染），改
+  windows 平台 + 不 show 直接 grab()（不弹窗不打扰）；两个相位抓图做像素 diff，
+  bbox 覆盖全环带 = 动画确在流动。截图在 docs/screenshots/calendar-flowborder-2026-12-01/。
+- 备注 red dot 顺着圆点体系走（绿=已打卡、紫=加班、红=备注），创建即挂父 + 测试三态。
+
+### 记账
+- docs/CHANGES.md 2026-12-01 节。全量 596 passed, 1 skipped（图库 2 红为前会话半成品）。
+- 遗留：真机动画观感待用户下次打开日历确认；自启重启验证待用户重启电脑。

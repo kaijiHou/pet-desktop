@@ -21,6 +21,7 @@ from ui.modern import ModernDialog, PrimaryButton, SecondaryButton, Card, StatCa
 STATUS_LABELS = {WORKDAY: "工作日", REST: "休息日", ADJUSTED_WORKDAY: "调休上班", LEAVE: "请假"}
 RECORDED_DOT_COLOR = "#22A060"
 OVERTIME_DOT_COLOR = "#A855F7"
+NOTE_DOT_COLOR = "#E5484D"
 
 
 def _calendar_status_colors(p):
@@ -66,6 +67,10 @@ class CalendarDayCell(QFrame):
         self.overtime_dot.setToolTip("有加班记录")
         top.addWidget(self.overtime_dot)
         self.overtime_dot.setVisible(bool(record and record.overtime_minutes > 0))
+        self.note_dot = QLabel("●", self)
+        self.note_dot.setToolTip("有备注")
+        top.addWidget(self.note_dot)
+        self.note_dot.setVisible(bool(record and record.note))
         layout.addLayout(top)
         self.status_label = QLabel(detail.get("display_label", detail.get("label", "")) if in_month else "")
         self.status_label.setWordWrap(True); layout.addWidget(self.status_label)
@@ -98,6 +103,7 @@ class CalendarDayCell(QFrame):
         self.day_label.setStyleSheet(f"color:{day_fg};font-weight:700;")
         self.dot.setStyleSheet(f"color:{RECORDED_DOT_COLOR};font-size:9px;")
         self.overtime_dot.setStyleSheet(f"color:{OVERTIME_DOT_COLOR};font-size:9px;")
+        self.note_dot.setStyleSheet(f"color:{NOTE_DOT_COLOR};font-size:9px;")
         status_fg = ui_skin._tint(status_color, p["text"], 0.30) if status_color else day_fg
         self.status_label.setStyleSheet(f"color:{status_fg};font-size:10px;font-weight:600;")
 
@@ -170,7 +176,7 @@ class WorkCalendarDialog(ModernDialog):
     def __init__(self, service, parent=None):
         self.service = service
         self._selected_day = service._now().date()
-        super().__init__("工作日历", "节假日 · 调休 · 加班记录", parent, min_width=900, min_height=650, resizable=True)
+        super().__init__("工作日历", "节假日 · 调休 · 加班记录", parent, min_width=900, min_height=650, resizable=True, flow_border=True)
         self.resize(980, 720)
         self.calendar_scroll = QScrollArea(); self.calendar_scroll.setWidgetResizable(True)
         self.calendar_scroll.setFrameShape(QFrame.NoFrame)
@@ -280,6 +286,7 @@ class WorkCalendarDialog(ModernDialog):
             return f'<span style="color:{color};">●</span>'
 
         return (f"{dot(RECORDED_DOT_COLOR)} 已记录打卡　{dot(OVERTIME_DOT_COLOR)} 加班　"
+                f"{dot(NOTE_DOT_COLOR)} 备注　"
                 f"{dot(colors[ADJUSTED_WORKDAY])} 调休/小周上班　"
                 f"{dot(colors[REST])} 休息日/大周休息　{dot(p['muted'])} 非本月日期　"
                 f"｜数据源：holiday-cn / 国务院")

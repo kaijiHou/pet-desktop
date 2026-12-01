@@ -1,5 +1,6 @@
-from PyQt5.QtCore import Qt, QPoint, QEvent, QRect
-from PyQt5.QtWidgets import QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QApplication
+from PyQt5.QtCore import Qt, QPoint, QEvent, QRect, QRectF, QVariantAnimation
+from PyQt5.QtGui import QColor, QConicalGradient, QPainter, QPainterPath, QPen, QBrush, QRegion
+from PyQt5.QtWidgets import QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget, QApplication
 from .tokens import base_qss
 
 
@@ -19,10 +20,101 @@ def detect_resize_edge(pos, rect, margin):
     return edges
 
 
+class FlowBorder(QWidget):
+    """Animated flowing-gradient ring hugging the dialog card edge.
+
+    Child-widget paint ONLY — KI-26 red line: a translucent *top-level*
+    window must never carry a Python paintEvent (IME-reentry crash, traced
+    on BubbleWindow); child paint inside the dialog follows the cards.py
+    SettingsSwitch precedent. Parented AT CREATION (popup-storm rule),
+    mouse-transparent, and masked to the ring band so every animation frame
+    repaints the thin band instead of the whole dialog.
+    """
+
+    def __init__(self, card):
+        super().__init__(card)  # parented at creation, never a floating widget
+        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.setAttribute(Qt.WA_NoSystemBackground)  # keep the center see-through
+        self.setStyleSheet("background: transparent; border: none;")
+        self._phase = 0.0
+        self._anim = QVariantAnimation(self)
+        self._anim.setStartValue(0.0)
+        self._anim.setEndValue(360.0)
+        self._anim.setDuration(8000)
+        self._anim.setLoopCount(-1)
+        self._anim.valueChanged.connect(self._set_phase)
+
+    def _set_phase(self, value):
+        self._phase = float(value)
+        self.update()
+
+    def refit(self):
+        card = self.parentWidget()
+        if not card:
+            return
+        self.setGeometry(card.rect())
+        self._build_mask()
+
+    def _build_mask(self):
+        w, h = max(1, self.width()), max(1, self.height())
+        # PyQt5's QRegion has no QPainterPath overload, so the band mask is a
+        # rectangular ring. The 20px hole inset keeps the rounded corners
+        # inside the masked region — corner paint (~25px from the edge) never
+        # falls outside, so no stale corners while the ring flows.
+        hole = 20
+        self.setMask(QRegion(0, 0, w, h).subtracted(
+            QRegion(hole, hole, max(1, w - 2 * hole), max(1, h - 2 * hole))))
+
+    def _gradient(self):
+        import ui_skin
+        p = ui_skin.palette()
+        # Raw skin colors, NOT palette(): resolve_palette contrast-fits the
+        # semantic keys toward text-safe near-blacks, which would render the
+        # flow ring as gray segments. The calendar cells use the same raw set.
+        _, raw = ui_skin.all_skins()[ui_skin.active_id()]
+        keys = ("accent", "info", "danger", "warn")
+        fallbacks = ("#7C6CF2", "#58B6FF", "#FF6B6B", "#FFC24D")
+        colors = []
+        for key, fallback in zip(keys, fallbacks):
+            color = QColor(raw.get(key) or fallback)
+            if not p.get("dark"):
+                # keep every segment luminous on light skins — unsaturated
+                # dark stops read as a dirty shadow sweeping the card
+                color = QColor(ui_skin._tint(color.name(), "#FFFFFF", 0.70))
+            colors.append(color)
+        grad = QConicalGradient(QRectF(self.rect()).center(), self._phase)
+        grad.setStops([(i / len(colors), c) for i, c in enumerate(colors)]
+                      + [(1.0, colors[0])])
+        return grad
+
+    def showEvent(self, event):
+        self.refit()
+        self._anim.start()
+        super().showEvent(event)
+
+    def hideEvent(self, event):
+        self._anim.stop()
+        super().hideEvent(event)
+
+    def paintEvent(self, event):
+        w, h = self.width(), self.height()
+        if w < 24 or h < 24:
+            return
+        grad = self._gradient()
+        path = QPainterPath()
+        path.addRoundedRect(QRectF(1.0, 1.0, float(w) - 2.0, float(h) - 2.0), 18.0, 18.0)
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setOpacity(0.28)
+        painter.strokePath(path, QPen(QBrush(grad), 7.0))   # soft glow halo
+        painter.setOpacity(1.0)
+        painter.strokePath(path, QPen(QBrush(grad), 2.5))   # crisp ring
+
+
 class ModernDialog(QDialog):
     """Frameless rounded dialog with one shared title bar and footer."""
     def __init__(self, title="", subtitle="", parent=None, *, min_width=520, min_height=0,
-                 resizable=False):
+                 resizable=False, flow_border=False):
         super().__init__(parent)
         self.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint)
         self.setAttribute(Qt.WA_TranslucentBackground)
@@ -39,6 +131,12 @@ class ModernDialog(QDialog):
         outer = QVBoxLayout(self); outer.setContentsMargins(6, 6, 6, 6)
         self.card = QFrame(); self.card.setObjectName("modernCard")
         outer.addWidget(self.card)
+        # Flowing border is a child of the card, created after it exists and
+        # parented at construction (never a floating widget). Later siblings
+        # stack above it; the ring only covers the card's edge band anyway.
+        self.flow_border = None
+        if flow_border:
+            self.flow_border = FlowBorder(self.card)
         root = QVBoxLayout(self.card); root.setContentsMargins(20, 16, 20, 16); root.setSpacing(12)
         self.title_bar = QFrame(); title_layout = QHBoxLayout(self.title_bar); title_layout.setContentsMargins(0, 0, 0, 0)
         title_col = QVBoxLayout(); title_col.setSpacing(2)
@@ -163,6 +261,8 @@ class ModernDialog(QDialog):
         self.setGeometry(g)
 
     def eventFilter(self, obj, event):
+        if obj is self.card and event.type() == QEvent.Resize and self.flow_border is not None:
+            self.flow_border.refit()
         if self.resizable and obj in (self.card, self.title_bar):
             if event.type() == QEvent.MouseMove:
                 pos = obj.mapTo(self, event.pos())

@@ -26,6 +26,15 @@ def _run():
     if not autostart.acquire_single_instance_mutex():
         log.info("startup: another DesktopPet instance is running; exiting")
         return 0
+    # Self-heal: converge the scheduled task with the config toggle. Lenovo PC
+    # Manager used to silently delete our HKCU Run entry seconds after writing;
+    # if it (or anything else) removes/disables the Task Scheduler job too,
+    # every launch puts it back while the user asked for autostart.
+    try:
+        from config import Config
+        autostart.reconcile_with_config(Config())
+    except Exception:
+        log.exception("startup: autostart reconcile failed")
     import app_version
     info = app_version.build_info()
     log.info("startup: pet-desktop launching (python %s)", sys.version.split()[0])

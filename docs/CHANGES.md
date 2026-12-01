@@ -152,3 +152,52 @@
   也可能是安全软件。下一步：①改用**任务计划程序**（schtasks /create，登录时触发，
   绕过 Run 键）或 ②引导用户在联想电脑管家里把 DesktopPet 设为允许。
 - config 里 autostart_enabled 当前为 True（与注册表状态不一致，修复后即对齐）。
+
+## 2026-12-01（用户三连：日历流光边框 + 备注红点；开机自启未决项收口）
+
+### 开机自启：HKCU Run → 任务计划程序（2026-11-27 未决项完成）
+- **探针先行实证**（非提权 Medium 完整级，与桌宠同权）：`schtasks /Create /XML` 注册
+  LogonTrigger 任务（真实 pythonw 命令形态）成功，T+0 与 **+60s 复查均在**——Run 键形态
+  数秒内即被联想类软件删除，计划任务存活。探针任务验证后已删除。
+- `autostart.py` 整体重写，门面签名不变（quick_panel/config 调用方零改动）：
+  - 任务 `\DesktopPet`：当前用户 SID 的 LogonTrigger（**延迟 5 秒**避开机启动磁盘风暴）+
+    InteractiveToken / LeastPrivilege（无 UAC）+ 不禁电池（笔记本）+ ExecutionTimeLimit PT0S
+    （不许系统 72h 杀进程）+ IgnoreNew + 工作目录=项目根；Action 拆 path/arguments 避引号。
+  - `is_enabled()`：任务存在且未被禁用（识别本地化"禁用"与 Disabled 文案——管家可以禁用
+    而不删除，同样视为未启用）。
+  - `set_enabled(False)`：删任务；任务不存在按幂等成功处理。
+- `main.py` 启动自愈 `reconcile_with_config`（镜像宠物隐形护栏思路）：config 开但任务
+  缺失/被禁 → 重注册；config 关但有残留任务 → 摘除。联想管家再删也有下次启动兜底。
+- **真机验证（真实代码路径）**：注册 ok=True / is_enabled=True；`/DISABLE` 后
+  is_enabled=False、`/ENABLE` 后 True（本地化禁用态识别正确）；+60s 复查 RC=0 仍在；
+  reconcile 对齐态空转不写。任务当前保持**已注册已启用**（config autostart_enabled=True）。
+  **"重启电脑后桌宠自动出现"待用户重启验证（agent NOT TESTED）**。
+- 测试 `tests/unit/test_autostart_task.py` 10 项：XML 契约（SID/延迟/电池/PT0S/pythonw
+  命令形态）、禁用态判定、幂等删除、reconcile 三态；子进程全 mock、XML 落盘重定向沙盒。
+- 坑（详见 DEVELOPMENT_LOG）：ctypes 伪句柄截断、schtasks XML 节点顺序、Git Bash 吞
+  `/Create` 参数（schtasks 一律走 pwsh）。
+
+### 工作日历：备注红点（用户需求"加了备注的日子标红点"）
+- `CalendarDayCell` 新增第三圆点 `note_dot`（红 `#E5484D`，**创建即挂父**——弹窗风暴铁律），
+  `record.note` 非空即显示；图例追加"● 备注"；保存备注后 `_refresh` 即时上点。
+- 测试 2 项：圆点三态（有备注/无备注/无记录）+ 图例文案与保存后跟随（沿用 grab/palette
+  断言约定）。
+
+### 工作日历：白边改流光（用户需求）
+- `ui/modern/dialog.py` 新增 `FlowBorder` + ModernDialog `flow_border` 参数（**仅工作日历
+  开启**，其余对话框不受影响）：QConicalGradient 相位动画（8 秒/圈循环）+ 2.5px 主环 +
+  7px 低透明度辉光晕。
+- **红线合规**：半透明顶层零 Python paintEvent（KI-26 IME 崩溃红线）——画在 dialog 内部
+  **子控件**上（cards.py SettingsSwitch 生产先例）；创建即挂父；WA_TransparentForMouseEvents；
+  mask 限定 20px 环带，每帧只重绘边缘小条。showEvent 启动动画、hideEvent 停止。
+- 调色踩坑：hue 取自 **raw skin 色**（`all_skins()`），不能用 `palette()`——后者是
+  resolve_palette 对比度压黑的**文字色**（mint 的 info/danger/warn 近黑），第一版环被灰掉；
+  亮皮再 70% 色相 + 30% 白保粉彩流光，暗皮原色（moonlit_coast 蓝紫→琥珀极光感）。
+- 离屏抓图 `docs/screenshots/calendar-flowborder-2026-12-01/`（mint/moonlit_coast 两皮；
+  相位 40° vs 220° diff 覆盖全环带 = 动画确在流动）。
+- 遗留：**真机实弹动画观感 NOT TESTED**（静态帧与相位 diff 已验），下次打开工作日历即见。
+
+### 测试
+- 本会话新增 14 项；全量 **596 passed, 1 skipped**（唯一红点仍是图库半成品 2 项，非本会话）。
+- 入库说明：`tests/unit/test_calendar_panel_appearance.py` 此前是前会话漏 add 的 untracked
+  文件（内容全绿、引用代码已在库），随本次一并追踪。
