@@ -1374,3 +1374,36 @@ Git commit SHA 与 Artifact ZIP SHA256 必须分开标注，禁止"candidate SHA
 ### 记账
 - docs/CHANGES.md 2026-12-01 节。全量 596 passed, 1 skipped（图库 2 红为前会话半成品）。
 - 遗留：真机动画观感待用户下次打开日历确认；自启重启验证待用户重启电脑。
+
+## 2026-12-01（续）- 奶龙入驻：petdex 15 包全验 + 图标管线 + 标题栏焕新
+
+### 用户反问的价值
+本来已经下载了 8 张奶龙网图准备手工拼 Codex 网格（仿射合成呼吸/跑动动画），
+用户一句"现有开源形象里没有奶龙的吗"——拉出 petdex 全量清单（5414 包）一查，
+**15 个奶龙系包现成躺着**。教训：先查生态再动手造，省掉整个合成管线。
+
+### 不可信 zip 的处理纪律
+petdex 包是社区上传物：全部下到 .tmp 沙盒独立目录，zipfile 解包前做路径逃逸检查
+（拒绝绝对路径/..），图片只用 PIL 打开（MAX_IMAGE_PIXELS 兜底解压炸弹），
+pet.json 走 manifest 校验器，**不执行包内任何文件**。15/15 结构合法。
+
+### 挑包
+渲染 15 包 idle/running 帧拼图对比：anon-nailong 是恐龙装女孩（排除）、nailong-7
+其实是奶蛙（排除）、nailong-boat 划船造型（玩法包）。经典奶龙脸两个候选：
+nailong-6（软萌 3D、v2 多两行动作）vs nai-long（meme 脸、哭脸带眼泪、看书彩蛋）。
+按"用户要的是 recognizable 的奶龙"选 nai-long。**备选 zip 留在 .tmp，一句话可加**。
+
+### 图标
+从已装包的 idle 帧裁头像（跟宠物形象同源，视觉一致），Pillow 一次出 7 尺寸 ico。
+版权边界：ico 进 .gitignore（© 第七印象），脚本入库可随时再生——沿 Clippy 资产
+先例，无需 git rm。
+- 三级回退 paths.app_icon_file()：nailong.ico → app.ico → None（程序化绘制兜底）。
+
+### pet_window.py 混合改动的提交手法
+该文件带前会话遗留 18 个 hunk，本会话只加 2 个（托盘块/main 块）。按 `app_icon_file`
+标记抽取自己的 hunk 生成 patch，`git apply --cached` 只进暂存区——提交里只有我的
+改动，工作区遗留原样保留给那条线的主人。
+
+### 截图
+docs/screenshots/nailong-2026-12-01/ 只入库 UI 截图（日历/确认对话框新标题栏）；
+托盘 32px 实测与奶龙帧拼图含奶龙画作，留 .tmp 本地不发布。

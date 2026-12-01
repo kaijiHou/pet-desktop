@@ -28,3 +28,17 @@ TEMP_DIR = PROJECT_ROOT / ".tmp"
 ASSETS_DIR = BUNDLE_ROOT / "assets"
 DATA_DIR = PROJECT_ROOT / "data"
 CONFIG_DIR = DATA_DIR
+
+
+def app_icon_file():
+    """Preferred application icon (tray, window, taskbar).
+
+    Nailong pack art ships locally only (assets/nailong.ico is gitignored —
+    the artwork belongs to 第七印象); fresh clones fall back to the stock
+    app.ico. Returns a Path or None when no icon asset exists.
+    """
+    for name in ("nailong.ico", "app.ico"):
+        candidate = ASSETS_DIR / name
+        if candidate.exists():
+            return candidate
+    return None

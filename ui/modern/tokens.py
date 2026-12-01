@@ -30,8 +30,13 @@ QFrame#settingsRow {{ background: transparent; border: none; }}
 QFrame#settingsRow QCheckBox {{ background: transparent; border: none; padding: 0; }}
 QLabel {{ background: transparent; color: {TEXT}; }}
 QLabel#muted, QLabel.muted {{ color: {MUTED}; }}
-QLabel#title {{ font-size: 20px; font-weight: 700; }}
-QLabel#subtitle {{ color: {MUTED}; font-size: 12px; }}
+QLabel#title {{ font-size: 20px; font-weight: 800; letter-spacing: 0.5px; }}
+QLabel#subtitle {{ color: {MUTED}; font-size: 12px; letter-spacing: 2px; }}
+QPushButton#titleButton {{ background: transparent; border: none; border-radius: 15px; color: {MUTED}; font-size: 14px; padding: 0; }}
+QPushButton#titleButton:hover {{ background: {HOVER_BG}; color: {TEXT}; }}
+QPushButton#titleButton:pressed {{ background: {HOVER_BG}; color: {TEXT}; }}
+QPushButton#titleButton[role="close"]:hover {{ background: {DANGER}; color: white; }}
+QPushButton#titleButton[role="close"]:pressed {{ background: {DANGER}; color: white; }}
 QPushButton {{ border: 1px solid transparent; border-radius: 11px; padding: 8px 14px; font-size: 13px; min-height: 22px; }}
 QPushButton:focus {{ border: 2px solid {FOCUS_RING}; }}
 QPushButton#linkButton {{ background: transparent; color: {PRIMARY}; padding: 4px 2px; text-align: left; }}

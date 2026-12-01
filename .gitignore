@@ -4,8 +4,9 @@ credentials/
 *.key
 .env
 
-# ─── Copyrighted Assets (Clippy belongs to Microsoft) ───
+# ─── Copyrighted Assets (Clippy belongs to Microsoft; Nailong belongs to 第七印象) ───
 assets/clippy_sheet.png
+assets/nailong.ico
 assets/sprites/
 assets/sounds/
 assets/clippyjs/

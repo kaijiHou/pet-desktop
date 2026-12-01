@@ -201,3 +201,41 @@
 - 本会话新增 14 项；全量 **596 passed, 1 skipped**（唯一红点仍是图库半成品 2 项，非本会话）。
 - 入库说明：`tests/unit/test_calendar_panel_appearance.py` 此前是前会话漏 add 的 untracked
   文件（内容全绿、引用代码已在库），随本次一并追踪。
+
+## 2026-12-01（续）奶龙全套：人物包 + 托盘图标 + 弹窗标题栏焕新
+
+### 人物包：petdex 社区目录直接装（用户一句"开源形象里没有吗"省掉整个拼图方案）
+- 拉 petdex 全量清单 `https://assets.petdex.dev/manifests/petdex-v1.json`（**5414 个包**），
+  命中 15 个奶龙系（nailong/nailong-2~7/little-nailong×2/nai-long×2/奶龙划船/摸鱼奶龙/
+  anon-nailong/bellylaugh）。全部下载解包到沙盒（zip 按不可信数据处理：路径逃逸检查、
+  PIL 解码校验、不执行包内任何文件）。
+- **15/15 通过 character_v4 校验**（V1 1536×1872 / V2 1536×2288、8 列 192×208 网格、
+  RGBA、逐行逐帧无空帧）。
+- 选装 **`nai-long`**（经典 meme 脸：绿圆眼+腮红+粗描边；failed 行带眼泪哭脸、
+  review 行奶龙看书，表情最丰富）→ `data/characters/nailong/`（目录名 nailong，
+  pet.json id=nai-long）。registry 扫目录自动发现（15→16 包），无需注册。
+- 备选 `nailong-6`（软萌 3D 风、v2 版多 look_up/look_down 两行动作）zip 已留
+  `.tmp/petdex-nailong-zip/`，想加一句话的事。
+- 包体不入 git（`data/` 整体 gitignored；奶龙 © 第七印象）。
+
+### 图标：托盘 + 全局窗口图标换奶龙
+- `scripts/build_nailong_icon.py`（入库）：从奶龙包 idle 帧裁头像方图 →
+  `assets/nailong.ico`（16/24/32/48/64/128/256 七尺寸）。托盘 32px 暗底实测清晰可辨
+  （实测图与帧拼图含奶龙画作，留 `.tmp` 本地不发布）。
+- `paths.app_icon_file()`：nailong.ico → app.ico → None 三级回退；
+  `pet_window._setup_tray` 用之；`main()` 新增 **QApplication.setWindowIcon**（此前
+  Alt-Tab/任务栏组图标从未设置过，一直走默认。
+- `assets/nailong.ico` 加入 .gitignore 版权资产区（沿 Clippy 先例，art 不入库，
+  脚本入库可随时再生）；app.ico 保留追踪作回退。
+
+### 弹窗标题栏焕新（用户嫌图2/图3"老土"）
+- **纯 QSS 路线**（不动标题列结构，保住日历 `title_x == month_x` 对齐契约）：
+  标题 800 字重 + 0.5px 字距；副标题 2px 字距拉开呼吸感；按钮 30→32 圆形
+  （border-radius 15）、hover 主题洗色、**× hover 红底白字**（`role="close"`
+  属性选择器，max 按钮不受影响）。影响全部 ModernDialog（设置/日历/提醒/主题中心）。
+- 测试 `test_dialog_titlebar.py`：close role 属性、32px 圆钮、日历对齐契约回归。
+
+### 测试
+- 新增 3 文件 8 项（test_app_icon 3 / test_nailong_pack 3（本机有包才跑）/ 
+  test_dialog_titlebar 3）；pet_window.py 混有前会话遗留改动 → 本次提交用
+  `git apply --cached` 只暂存本会话两个 hunk（托盘块 + main 块），遗留原样留在工作区。

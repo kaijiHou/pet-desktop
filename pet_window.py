@@ -504,9 +504,9 @@ class PetWindow(QWidget):
 
     def _setup_tray(self):
         self.tray_icon = QSystemTrayIcon(self)
-        from paths import PROJECT_ROOT
-        icon_path = PROJECT_ROOT / "assets" / "app.ico"
-        self.tray_icon.setIcon(QIcon(str(icon_path)) if icon_path.exists() else QIcon(self._draw_tray_icon()))
+        from paths import app_icon_file
+        icon_file = app_icon_file()
+        self.tray_icon.setIcon(QIcon(str(icon_file)) if icon_file else QIcon(self._draw_tray_icon()))
         self.tray_icon.setToolTip(f"{self.config.pet_name} — 桌面助手")
         m = RoundedMenu()
         m.addAction("👀 显示/隐藏角色").triggered.connect(self._toggle_visibility)
@@ -1713,6 +1713,10 @@ def main():
     app.setApplicationName("Desktop Pet")
     app.setQuitOnLastWindowClosed(False)
     app.setFont(theme.font())
+    from paths import app_icon_file
+    _icon_file = app_icon_file()
+    if _icon_file:
+        app.setWindowIcon(QIcon(str(_icon_file)))  # Alt-Tab / taskbar group icon
     import ui_skin
     ui_skin.initialize()          # persist-active skin → theme/tokens globals
     app.setStyleSheet(theme.app_qss())
