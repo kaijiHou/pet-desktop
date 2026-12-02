@@ -148,6 +148,7 @@ PACKS = {
         "poses": ROOT / ".tmp" / "classic-nailong-24",
         "out": ROOT / "data" / "characters" / "classic-nailong",
         "id": "classic-nailong",
+        "run_source_direction": "left",
         "name": "经典奶龙",
         "desc": "经典奶龙 — 24张验证姿势 + 用户补的6帧真跑步/2帧跳跃/真哭脸/真生气；"
                 "跑步8帧循环、跳跃5帧、沮丧用真哭+生气+闷气组；见 docs/CHANGES.md",
@@ -202,6 +203,9 @@ def build(slug: str, cfg: dict) -> None:
         rows[name] = [pose(s) for s in frames]
     # Derive these AFTER mapped poses are loaded; running_r already exists.
     run_r = rows["running_r"]
+    if cfg.get("run_source_direction", "right") == "left":
+        run_r = [frame.transpose(Image.FLIP_LEFT_RIGHT) for frame in run_r]
+        rows["running_r"] = run_r
     rows.setdefault("running_l", [f.transpose(Image.FLIP_LEFT_RIGHT) for f in run_r])
     rows.setdefault("running", run_r[:CODEX_V1_ROWS["running"][1]])
     assert set(rows) == set(CODEX_V1_ROWS), f"{slug}: missing animation rows"

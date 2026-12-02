@@ -59,8 +59,9 @@ def test_drag_release_and_restart_use_same_bounds(qapp, monkeypatch):
     assert window.pos() == QPoint(-1000, 100)  # valid negative monitor survives restart
 
 
-@pytest.mark.parametrize('left_is_empty', [True, False])
-def test_empty_run_rows_repaired_in_memory(qapp, tmp_path, left_is_empty):
+@pytest.mark.parametrize('pack_id,left_is_empty', [('synthetic',True), ('synthetic',False),
+                                                ('classic-nailong',True), ('classic-nailong',False)])
+def test_empty_run_rows_repaired_in_memory(qapp, tmp_path, pack_id, left_is_empty):
     from character_v4.manifest import CodexPetManifest
     from character_v4.atlas import SpritesheetAtlas
     sheet = Image.new('RGBA', (1536, 1872))
@@ -72,9 +73,11 @@ def test_empty_run_rows_repaired_in_memory(qapp, tmp_path, left_is_empty):
     file = tmp_path / 'sheet.png'
     sheet.save(file)
     original = file.read_bytes()
-    manifest = CodexPetManifest(id='synthetic', display_name='Synthetic', spritesheet_path='sheet.png')
+    manifest = CodexPetManifest(id=pack_id, display_name='Synthetic', spritesheet_path='sheet.png')
     atlas = SpritesheetAtlas(manifest, tmp_path)
     assert atlas.load()
+    right = atlas.get_frame('running_r', 0).toImage()
+    assert right.pixelColor(150 if pack_id == 'classic-nailong' and left_is_empty else 20, 12).name() == '#ffa500'
     for index in range(8):
         left = atlas.get_frame('running_l', index).toImage()
         if left_is_empty:
@@ -86,19 +89,48 @@ def test_empty_run_rows_repaired_in_memory(qapp, tmp_path, left_is_empty):
     assert file.read_bytes() == original
 
 
+def test_direction_reverses_before_crossing_original_press_position(qapp):
+    class Renderer:
+        is_loaded = True
+        def __init__(self): self.calls = []
+        def play_semantic(self, action): self.calls.append(action)
+    class Window(QWidget):
+        mousePressEvent = PetWindow.mousePressEvent
+        mouseMoveEvent = PetWindow.mouseMoveEvent
+        def _clamp_position(self, position): return position
+    window = Window()
+    window.dynamic_renderer = Renderer()
+    window._last_drag_direction = None
+    window._dragging = False
+    window.mousePressEvent(QMouseEvent(QEvent.MouseButtonPress, QPointF(10, 10), QPointF(100, 100),
+                                       Qt.LeftButton, Qt.LeftButton, Qt.NoModifier))
+    for x in (200, 400, 360, 355):
+        window.mouseMoveEvent(QMouseEvent(QEvent.MouseMove, QPointF(10, 10), QPointF(x, 100),
+                                          Qt.NoButton, Qt.LeftButton, Qt.NoModifier))
+    assert window.dynamic_renderer.calls == ['drag_right', 'drag_left']
+
+
 def test_builder_generates_every_required_row(tmp_path):
     from scripts.build_nailong_pack import build
     from character_v4.manifest import CODEX_V1_ROWS
     poses = tmp_path / 'poses'; poses.mkdir()
     pose = Image.new('RGB', (40, 40), 'white')
     ImageDraw.Draw(pose).rectangle((10, 5, 30, 35), fill='orange')
+    ImageDraw.Draw(pose).rectangle((10, 10, 14, 20), fill='green')
     pose.save(poses / 'synthetic.png')
     mapping = {name: ['synthetic'] * count for name, (_, count) in CODEX_V1_ROWS.items()
                if name not in ('idle', 'running_l', 'running')}
     out = tmp_path / 'output'
-    build('synthetic', {'poses':poses, 'out':out, 'id':'synthetic', 'name':'Synthetic',
-                        'desc':'Synthetic test only', 'idle_base':'synthetic', 'mapping':mapping})
+    cfg = {'poses':poses, 'out':out, 'id':'synthetic', 'name':'Synthetic',
+           'desc':'Synthetic test only', 'idle_base':'synthetic', 'mapping':mapping}
+    build('synthetic', cfg)
     with Image.open(out / 'spritesheet.png') as sheet:
         for row, count in CODEX_V1_ROWS.values():
             for col in range(count):
                 assert sheet.crop((col*192, row*208, (col+1)*192, (row+1)*208)).getchannel('A').getbbox()
+        original_right = sheet.crop((0, 208, 192, 416))
+    cfg.update(out=tmp_path / 'left-source-output', run_source_direction='left')
+    build('synthetic', cfg)
+    with Image.open(cfg['out'] / 'spritesheet.png') as sheet:
+        assert sheet.crop((0, 208, 192, 416)).tobytes() == original_right.transpose(Image.Transpose.FLIP_LEFT_RIGHT).tobytes()
+        assert sheet.crop((0, 416, 192, 624)).tobytes() == original_right.tobytes()

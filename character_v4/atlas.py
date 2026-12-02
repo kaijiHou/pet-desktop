@@ -73,6 +73,12 @@ class SpritesheetAtlas:
             return alpha.crop((0, row * CODEX_CELL_H,
                                count * CODEX_CELL_W, (row + 1) * CODEX_CELL_H)).getbbox() is not None
         if has_pixels("running_r"):
+            if self.manifest.id == "classic-nailong" and not has_pixels("running_l"):
+                # This legacy pack's source run faces LEFT despite its row name.
+                # Regenerated packs have both rows and need no compatibility flip.
+                self._frames["running_r"] = [
+                    QPixmap.fromImage(frame.toImage().mirrored(True, False))
+                    for frame in self._frames["running_r"]]
             if not has_pixels("running_l"):
                 self._frames["running_l"] = [
                     QPixmap.fromImage(frame.toImage().mirrored(True, False))

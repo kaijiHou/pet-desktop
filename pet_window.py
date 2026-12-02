@@ -852,6 +852,7 @@ class PetWindow(QWidget):
         if event.button() == Qt.LeftButton:
             self._pressing = True
             self._press_pos = event.globalPos()
+            self._drag_direction_pos = event.globalPos()
             self._moved = False
             self._last_activity = time.time()
             event.accept()
@@ -869,13 +870,14 @@ class PetWindow(QWidget):
                 self.move(self._clamp_position(event.globalPos() - self._drag_pos))
                 self._last_activity = time.time()
                 if self.dynamic_renderer and self.dynamic_renderer.is_loaded:
-                    dx = event.globalPos().x() - self._press_pos.x()
-                    if dx > 10 and self._last_drag_direction != "right":
-                        self._last_drag_direction = "right"
-                        self.dynamic_renderer.play_semantic("drag_right")
-                    elif dx < -10 and self._last_drag_direction != "left":
-                        self._last_drag_direction = "left"
-                        self.dynamic_renderer.play_semantic("drag_left")
+                    anchor = getattr(self, "_drag_direction_pos", self._press_pos)
+                    dx = event.globalPos().x() - anchor.x()
+                    if abs(dx) > 10:
+                        self._drag_direction_pos = event.globalPos()
+                        direction = "right" if dx > 0 else "left"
+                        if direction != self._last_drag_direction:
+                            self._last_drag_direction = direction
+                            self.dynamic_renderer.play_semantic("drag_" + direction)
             event.accept()
 
     def mouseReleaseEvent(self, event):
