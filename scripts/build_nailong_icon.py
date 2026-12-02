@@ -22,7 +22,10 @@ OUT = ROOT / "assets" / "nailong.ico"
 
 
 def main():
-    sheet = Image.open(PACK / "spritesheet.webp").convert("RGBA")
+    sheet_path = PACK / "spritesheet.png"
+    if not sheet_path.exists():
+        sheet_path = PACK / "spritesheet.webp"
+    sheet = Image.open(sheet_path).convert("RGBA")
     cell = sheet.crop((0, 0, CODEX_CELL_W, CODEX_CELL_H))  # idle frame 0
     x0, y0, x1, y1 = cell.getbbox()
     w, h = x1 - x0, y1 - y0

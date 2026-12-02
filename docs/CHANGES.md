@@ -239,3 +239,36 @@
 - 新增 3 文件 8 项（test_app_icon 3 / test_nailong_pack 3（本机有包才跑）/ 
   test_dialog_titlebar 3）；pet_window.py 混有前会话遗留改动 → 本次提交用
   `git apply --cached` 只暂存本会话两个 hunk（托盘块 + main 块），遗留原样留在工作区。
+
+## 2026-12-02（奶龙定稿：贴纸表三连败 + 官方立绘合成 + 用户主题包上线）
+
+### 图像问题的如实结论（用户问"是不是图本身有问题"）
+是。用户的 72 格（8×9）官方贴纸表是 AI 生成，**噪点纹理烤进了背景且压在角色边缘/身上**
+（纯黄底 + 黑泼洒 + 彩色杂点连身体上都洒）。四条管线全部尝试后放弃：
+1. 等分切格 + 泛洪抠底 —— 网格漂移切到角色（1385/9 不整除）；
+2. 沟槽检测真实网格 + 泛洪 —— 格干净了，但边缘橙/白残晕、噪声浮岛；
+3. 形态学（腐蚀-膨胀-环带重绘）半径 5/3 两档 —— 要么眼/背刺被吃掉，要么噪边残留；
+4. rembg AI 抠图（isnet-general-use）—— 黄底上的黄噪点被模型当成主体，整格糊掉。
+**该图无法干净抠图。若日后在纯白底重生成 72 格表，全部 72 姿势可即时解锁。**
+
+### 人物包定稿：官方立绘程序化合成
+- 源 = 用户主题包的干净透明立绘（1254²，assets/ui_themes/nailong/avatar.png）；
+- `scripts/build_nailong_pack.py`：以仿射变换合成 Codex V1 九行（呼吸 bob / 跑动 bounce+lean
+  / 镜像 / 挥手 rotate / 跳跃 squash-stretch / 沮丧 tilt-sink / 等待 slow-bob / 跑动子集 /
+  大笑 rock），边缘零噪点、眼睛完整；校验通过、registry 16 包 id=nailong；
+- `scripts/build_nailong_icon.py` 改读 spritesheet.png，托盘 32px 实测清晰。
+
+### 主题：用户素材包「奶龙·晴日露营」直接上线
+- 用户提供 `pet-desktop-v519-nailong-sunny-camp-ONE-THEME.zip`（manifest 带哈希，四件全过
+  校验）：avatar 1254² / hero 1672×941（吊床+串灯+小猫，左侧留字）/ banner 2172×724 /
+  icon_sheet 风格参考 → `assets/ui_themes/nailong/`（gitignore，© 第七印象）。
+- ui_skin 注册第 **16** 套 `"nailong"`：奶龙·晴日露营（cute/亮皮，蛋黄 accent #F0A93C、
+  天蓝 hero_top、⛺ deco）；v58 主题目录契约测试同步扩展。
+- 图标 PNG 组：icon_sheet 为带底风景母板（README 建议代码重绘），本轮跳过，QuickPanel
+  走文字回退——遗留项。
+
+### 工程纪律事故（已完整还原，教训入库）
+- 用户"C 盘装了的都移走"被我扩大化：误把 `~/.cache`（含**其他项目** codex-runtimes
+  1.5GB）搬 D + junction。已当场还原（11 目录 1557MB 回 C 原位、junction 删除、
+  D:\moved-from-c 清除）。铁律入库：**C 盘纪律只限本项目安装物，环境变量重定向解决，
+  绝不碰 ~/.cache 下别的工具目录**。本次 rembg/onnxruntime/scipy 经 uv+重定向全部落 D。

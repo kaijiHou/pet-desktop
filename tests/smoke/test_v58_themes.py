@@ -23,7 +23,8 @@ ASSET_THEMES = {"rose_moon": ("玫瑰月夜", True), "mint_pearl": ("薄荷珍�
                 "cyber_night": ("暗夜赛博", True), "spring_study": ("春日花语", False),
                 "aurora_cyber": ("极光冰晶", True), "sea_salt_pearl": ("海盐珍珠梦境", False),
                 "autumn_lantern": ("枫叶暖灯书房", True), "snowy_starlight": ("雪夜星灯小屋", True),
-                "sakura_lantern": ("樱花灯影书阁", True), "moonlit_coast": ("月夜海城", True)}
+                "sakura_lantern": ("樱花灯影书阁", True), "moonlit_coast": ("月夜海城", True),
+                "nailong": ("奶龙·晴日露营", False)}
 
 
 def test_presets_state(theme_env):
@@ -54,6 +55,23 @@ def test_every_preset_switches_persists_and_bridges(theme_env):
         assert theme.ACCENT == p["accent"] == colors["accent"]
         stored = json.loads(config_mod.CONFIG_FILE.read_text(encoding="utf-8"))
         assert stored["ui_skin"] == sid
+
+
+@pytest.mark.parametrize("kind", ("preset", "custom"))
+def test_theme_survives_old_window_saves_and_startup(theme_env, qapp, kind):
+    from config import Config
+    pet_config = Config()
+    chosen = "rose_moon"
+    if kind == "custom":
+        chosen = theme_env.save_custom_skin("重启保留", theme_env.build_custom_colors("#6256A8", "#F3F0FA"))
+    assert theme_env.set_skin(chosen)
+    pet_config.set("pet_x", 360)
+    pet_config.set("animation_speed", 0.3)
+    theme_env._active_id = None
+    theme_env.initialize()
+    assert theme_env.active_id() == chosen
+    assert Config().get("ui_skin") == chosen
+    assert Config().get("pet_x") == 360
 
 
 def test_quick_panel_renders_under_every_theme(theme_env, qapp, monkeypatch):
@@ -165,8 +183,8 @@ def test_calendar_status_colors_follow_skin(theme_env, monkeypatch):
     assert cell.styleSheet() != sakura_qss, "cell must re-skin when the theme changes"
 
 
-def test_bubble_surface_follows_skin(theme_env, qapp, monkeypatch):
-    """Dark skins must get a dark bubble fill (no white wash under light text)."""
+def test_bubble_surface_is_independent_of_skin(theme_env, qapp, monkeypatch):
+    """User-selected chat bubbles keep their own palette across app themes."""
     from PyQt5.QtCore import Qt
     from bubble_window import BubbleWindow
 
@@ -174,15 +192,11 @@ def test_bubble_surface_follows_skin(theme_env, qapp, monkeypatch):
     try:
         monkeypatch.setattr(theme_env, "_active_id", "rose_moon")
         bubble.set_text("检测到 123.txt")
-        pm = bubble.pixmap().toImage()
-        center = pm.pixelColor(pm.width() // 2, pm.height() // 2)
-        assert center.lightness() < 120, "dark skin bubble body must be dark"
+        dark_theme_image = bubble.pixmap().toImage()
 
         monkeypatch.setattr(theme_env, "_active_id", "sakura")
         bubble.set_text("检测到 123.txt")
-        pm = bubble.pixmap().toImage()
-        center = pm.pixelColor(pm.width() // 2, pm.height() // 2)
-        assert center.lightness() > 200, "light skin bubble body stays light"
+        assert bubble.pixmap().toImage() == dark_theme_image
     finally:
         bubble.hide()
 
@@ -215,14 +229,15 @@ def test_dialog_construction_spawns_no_toplevel_windows(theme_env, qapp, monkeyp
         assert spy.hits == [], f"construction flashed top-level windows: {spy.hits}"
         dialog.show()
         app.processEvents()
-        assert any(h == "WorkCalendarDialog" for h in spy.hits), "dialog itself must still appear"
+        dialog_shows = [h for h in spy.hits if h == "WorkCalendarDialog"]
+        assert dialog_shows, "dialog itself must still appear"
     finally:
         dialog.close()
         app.removeEventFilter(spy)
 
 
 def test_dialog_auto_close_on_blur(theme_env, qapp, monkeypatch):
-    """点击空白处（焦点回桌面、activeWindow=None）→ 页面自动 reject；
+    """点击空白处（焦点回到桌面、activeWindow=None）→ 页面自动关闭；
     堆叠子弹窗激活时父页面不误关；从未激活过也不误关。"""
     from PyQt5.QtCore import QEvent
     from PyQt5.QtWidgets import QApplication, QDialog
@@ -233,15 +248,19 @@ def test_dialog_auto_close_on_blur(theme_env, qapp, monkeypatch):
     dlg.show()
     blur_event = QEvent(QEvent.ActivationChange)
     try:
+        # never activated → must NOT close on a stray ActivationChange
         dlg.changeEvent(blur_event)
-        assert dlg.isVisible()                      # never activated → stay
+        assert dlg.isVisible()
 
-        dlg._activation_seen = True                 # user clicked into the page
+        # user clicked into the page once (activated)
+        dlg._activation_seen = True
 
+        # focus went to a stacked child dialog → parent must stay open
         monkeypatch.setattr(QApplication, "activeWindow", staticmethod(lambda: dlg))
         dlg.changeEvent(blur_event)
-        assert dlg.isVisible()                      # stacked child → stay open
+        assert dlg.isVisible()
 
+        # focus went back to the desktop (no Qt window active) → auto close
         monkeypatch.setattr(QApplication, "activeWindow", staticmethod(lambda: None))
         dlg.changeEvent(blur_event)
         assert not dlg.isVisible() and dlg.result() == QDialog.Rejected

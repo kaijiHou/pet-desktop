@@ -27,15 +27,18 @@ def test_registry_lists_installed_pack():
     from character_v4.registry import CharacterRegistry
     reg = CharacterRegistry(ROOT / "assets", ROOT / "data")
     entries = {e.id: e for e in reg.installed()}
-    assert "nai-long" in entries
-    assert entries["nai-long"].display_name == "奶龙"
-    assert entries["nai-long"].pack_root.name == "nailong"
+    assert "nailong" in entries
+    assert entries["nailong"].display_name == "奶龙"
+    assert entries["nailong"].pack_root.name == "nailong"
 
 
 def test_idle_frames_non_empty():
     from PIL import Image
     from character_v4.manifest import CODEX_CELL_H, CODEX_CELL_W
-    sheet = Image.open(PACK / "spritesheet.webp").convert("RGBA")
+    sheet_path = PACK / "spritesheet.png"
+    if not sheet_path.exists():
+        sheet_path = PACK / "spritesheet.webp"
+    sheet = Image.open(sheet_path).convert("RGBA")
     for col in range(6):  # idle row: 6 frames
         cell = sheet.crop((col * CODEX_CELL_W, 0, (col + 1) * CODEX_CELL_W, CODEX_CELL_H))
         assert cell.getchannel("A").getextrema()[1] > 0

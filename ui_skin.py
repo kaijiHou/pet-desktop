@@ -135,6 +135,19 @@ PRESETS = {
         "primary_top": "#4FAF9C", "primary_bottom": "#3B9482",
         "glow": "#A8D8C8", "deco": "🐚",
     }),
+    # ── 奶龙·晴日露营（2026-12-01，用户提供的官方3D素材包；素材本地不入库）──
+    "nailong": ("奶龙·晴日露营", {
+        "accent": "#F0A93C", "accent_hover": "#E09722",
+        "bg": "#FBF6E7", "card": "#FFFFFC", "border": "#EBDCB8",
+        "text": "#4A3E1E", "muted": "#9C8B62",
+        "menu_bg": "#F8F1DC", "menu_border": "#E6D8B2",
+        "menu_highlight": "#F5E9C2", "menu_highlight_text": "#6E5A1E",
+        "amount": "#D98E1B",
+        "category": "cute",
+        "hero_top": "#BFDFF0", "hero_bottom": "#F4ECC6",
+        "primary_top": "#FFC53D", "primary_bottom": "#EFA01E",
+        "glow": "#FFE08A", "deco": "⛺",
+    }),
     # ── 暗夜赛博（V5.12，插画素材主题，霓虹深色）─────────────────────────
     "cyber_night": ("暗夜赛博", {
         "accent": "#6C79FF", "accent_hover": "#5560E8",
@@ -474,6 +487,7 @@ def initialize() -> None:
     """Apply the persisted skin once at startup (before windows are built)."""
     p = palette()
     _legacy_bridge(p)
+    LOGGER.info("skin initialized: %s", active_id())
 
 
 def build_custom_colors(accent_hex: str, bg_hex: str, dark: bool = False) -> dict:
