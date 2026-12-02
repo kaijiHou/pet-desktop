@@ -97,12 +97,20 @@ class ThemePickerDialog(ModernDialog):
     def _footer_note(self):
         from ui.modern.buttons import SecondaryButton
         note = QLabel("自定义皮肤保存在 data/ui_skins.json"); note.setObjectName("muted")
+        guide_btn = SecondaryButton("📖 怎么新增主题/形象…")
+        guide_btn.setToolTip("需要什么图 · 生成提示词 · 存放路径")
+        guide_btn.clicked.connect(self._open_add_guide)
         custom_btn = SecondaryButton("➕ 自定义皮肤…")
         custom_btn.clicked.connect(self._open_custom_editor)
         wrap = QWidget(); wrap.setStyleSheet("background: transparent;")
         lay = QHBoxLayout(wrap); lay.setContentsMargins(0, 0, 0, 0)
-        lay.addWidget(note); lay.addStretch(); lay.addWidget(custom_btn)
+        lay.addWidget(note); lay.addStretch()
+        lay.addWidget(guide_btn); lay.addWidget(custom_btn)
         return wrap
+
+    def _open_add_guide(self):
+        from ui.add_guide_dialog import GuideDialog
+        GuideDialog(self).exec_()
 
     def _open_custom_editor(self):
         from ui_skin_dialog import SkinEditorDialog

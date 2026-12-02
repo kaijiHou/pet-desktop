@@ -31,54 +31,93 @@ class CharacterGalleryDialog(ModernDialog):
 
     def _build_ui(self):
         layout = self.body
-
-        # Character list
+        p = ui_skin.palette()
+        content = QHBoxLayout(); content.setSpacing(16)
+        self.list_card = Card()
+        library = QVBoxLayout(self.list_card)
+        library.setContentsMargins(16, 16, 16, 16); library.setSpacing(12)
+        library_heading = QHBoxLayout()
+        library_heading.addWidget(SectionTitle("角色库")); library_heading.addStretch()
+        self.count_label = QLabel(); self.count_label.setObjectName("muted")
+        library_heading.addWidget(self.count_label); library.addLayout(library_heading)
         self.list_widget = QListWidget()
+        self.list_widget.setSpacing(3)
+        self.list_widget.setWordWrap(True)
+        self.list_widget.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.list_widget.setStyleSheet(f"""
+            QListWidget {{ background: transparent; border: none; padding: 2px; outline: none; }}
+            QListWidget::item {{ padding: 10px 14px; border: 1px solid transparent; border-radius: 10px; color: {p['text']}; }}
+            QListWidget::item:hover {{ background: {p['tint_light']}; border-color: {p['border']}; }}
+            QListWidget::item:selected {{ background: {p['menu_highlight']}; border-color: {p['accent']}; color: {p['text']}; }}
+            QScrollBar:vertical {{ background: transparent; width: 6px; margin: 0; }}
+            QScrollBar::handle:vertical {{ background: {p['border']}; border-radius: 3px; min-height: 28px; }}
+            QScrollBar::handle:vertical:hover {{ background: {p['accent']}; }}
+            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
+            QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: transparent; }}
+        """)
         self.list_widget.currentItemChanged.connect(self._on_selection_changed)
-        layout.addWidget(self.list_widget)
+        library.addWidget(self.list_widget, 1)
+        content.addWidget(self.list_card, 2)
 
         # Preview
-        preview_group = Card()
+        preview_group = Card(); self.preview_card = preview_group
         preview_layout = QVBoxLayout(preview_group); preview_layout.setContentsMargins(16, 13, 16, 13)
+        preview_layout.setSpacing(12)
         preview_layout.addWidget(SectionTitle("预览"))
-        self.preview_label = CharacterPreviewWidget(self.registry, self.current_id, self)
-        self.preview_label.setMinimumSize(180, 160); self.preview_label.setMaximumHeight(220)
+        self.preview_label = CharacterPreviewWidget(self.registry, "", self)
+        self.preview_label.setMinimumSize(240, 230); self.preview_label.setMaximumHeight(300)
         preview_layout.addWidget(self.preview_label, 1)
+        self.preview_name = QLabel(); self.preview_name.setAlignment(Qt.AlignCenter)
+        self.preview_name.setWordWrap(True); self.preview_name.setTextFormat(Qt.PlainText)
+        self.preview_name.setStyleSheet("font-size:18px; font-weight:700;")
+        preview_layout.addWidget(self.preview_name)
+        self.preview_source = QLabel(); self.preview_source.setObjectName("muted")
+        self.preview_source.setAlignment(Qt.AlignCenter); preview_layout.addWidget(self.preview_source)
         self.info_label = QLabel("")
         self.info_label.setAlignment(Qt.AlignCenter)
+        self.info_label.setWordWrap(True); self.info_label.setTextFormat(Qt.PlainText)
+        self.info_label.setObjectName("muted")
+        self.info_label.setContentsMargins(12, 0, 12, 4)
+        self.info_label.setMinimumHeight(64)
         preview_layout.addWidget(self.info_label)
         preview_group.setLayout(preview_layout)
-        layout.addWidget(preview_group)
+        content.addWidget(preview_group, 3)
+        layout.addLayout(content, 1)
 
         # Buttons
-        btn_layout = QHBoxLayout()
-        self.btn_use = PrimaryButton("使用")
+        self.btn_use = PrimaryButton("使用角色")
         self.btn_use.clicked.connect(self._on_use)
         self.btn_import_dynamic = SecondaryButton("导入动态角色包")
         self.btn_import_dynamic.clicked.connect(self._on_import_dynamic)
+        self.btn_add_guide = SecondaryButton("📖 怎么新增形象…")
+        self.btn_add_guide.clicked.connect(self._open_add_guide)
         self.btn_import_image = SecondaryButton("导入单图")
         self.btn_import_image.clicked.connect(self._on_import_image)
         self.btn_delete = DangerButton("删除")
         self.btn_delete.clicked.connect(self._on_delete)
-        btn_layout.addWidget(self.btn_use)
-        btn_layout.addWidget(self.btn_import_dynamic)
-        btn_layout.addWidget(self.btn_import_image)
-        btn_layout.addWidget(self.btn_delete)
-        layout.addLayout(btn_layout)
+        self.footer.insertWidget(0, self.btn_add_guide)
+        self.footer.insertWidget(1, self.btn_import_dynamic)
+        self.footer.insertWidget(1, self.btn_import_image)
+        self.footer.insertWidget(2, self.btn_delete)
 
         self.notice = InlineBanner(); self.notice.hide(); layout.addWidget(self.notice)
         btn_cancel = SecondaryButton("取消"); btn_cancel.clicked.connect(self.reject); self.add_footer(btn_cancel)
-        btn_ok = PrimaryButton("确定"); btn_ok.clicked.connect(self._on_use); self.add_footer(btn_ok)
+        self.add_footer(self.btn_use)
 
     def _notify(self, text, level="info"):
         self.notice.label.setText(text); self.notice.set_level(level); self.notice.show()
 
     def _load_entries(self):
         self._entries = self.registry.all()
+        self.count_label.setText(f"{len(self._entries)} 个角色")
         self.list_widget.clear()
         for entry in self._entries:
             source_label = {"builtin": "内置", "installed": "已安装", "codex": "Codex 可导入"}.get(entry.source, entry.source)
-            item = QListWidgetItem(f"{entry.display_name} · {source_label}")
+            if entry.id == self.current_id:
+                source_label += " · 正在使用"
+            item = QListWidgetItem(f"{entry.display_name}\n{source_label}")
+            item.setSizeHint(QSize(0, 68))
+            item.setToolTip(entry.description)
             item.setData(Qt.UserRole, entry.id)
             self.list_widget.addItem(item)
 
@@ -186,9 +225,19 @@ class CharacterGalleryDialog(ModernDialog):
             return
         self.registry.remove(char_id)
         self._load_entries()
+        self._select_current()
         self._notify(f"已删除：{entry.display_name if entry else char_id}", "success")
+
+    def done(self, result):
+        self.preview_label.close()
+        super().done(result)
 
     def closeEvent(self, event):
         if hasattr(self, "preview_label"):
             self.preview_label.close()
         super().closeEvent(event)
+
+
+    def _open_add_guide(self):
+        from ui.add_guide_dialog import GuideDialog
+        GuideDialog(self).exec_()
