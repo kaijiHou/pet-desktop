@@ -18,7 +18,7 @@ pytestmark = pytest.mark.skipif(not PACK.exists(), reason="nailong pack is local
 def test_pack_manifest_validates():
     from character_v4.manifest import CodexPetManifest
     m = CodexPetManifest.load(PACK)
-    assert m.display_name == "奶龙"
+    assert m.display_name == "可爱奶龙"
     res = m.validate(PACK)
     assert res.ok, res.errors
 
@@ -28,7 +28,7 @@ def test_registry_lists_installed_pack():
     reg = CharacterRegistry(ROOT / "assets", ROOT / "data")
     entries = {e.id: e for e in reg.installed()}
     assert "nailong" in entries
-    assert entries["nailong"].display_name == "奶龙"
+    assert entries["nailong"].display_name == "可爱奶龙"
     assert entries["nailong"].pack_root.name == "nailong"
 
 
@@ -42,3 +42,23 @@ def test_idle_frames_non_empty():
     for col in range(6):  # idle row: 6 frames
         cell = sheet.crop((col * CODEX_CELL_W, 0, (col + 1) * CODEX_CELL_W, CODEX_CELL_H))
         assert cell.getchannel("A").getextrema()[1] > 0
+
+
+CLASSIC = ROOT / "data" / "characters" / "classic-nailong"
+
+
+@pytest.mark.skipif(not CLASSIC.exists(), reason="classic pack is local user data")
+def test_classic_pack_validates():
+    from character_v4.manifest import CodexPetManifest
+    m = CodexPetManifest.load(CLASSIC)
+    assert m.display_name == "经典奶龙"
+    assert m.validate(CLASSIC).ok
+
+
+@pytest.mark.skipif(not CLASSIC.exists(), reason="classic pack is local user data")
+def test_classic_registry_entry():
+    from character_v4.registry import CharacterRegistry
+    reg = CharacterRegistry(ROOT / "assets", ROOT / "data")
+    entries = {e.id: e for e in reg.installed()}
+    assert "classic-nailong" in entries
+    assert entries["classic-nailong"].display_name == "经典奶龙"

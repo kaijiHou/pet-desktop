@@ -318,3 +318,24 @@
   背景七无、画质、18 项负面词）；
 - 新增 POSE_LIST 姿势清单卡（按 Codex 九行给出每行动作序列建议）；
 - 主题篇三条提示词（头像/场景/口袋横幅）各自补光位、构图留白、负面词。
+
+## 2026-12-02（续4）双包：可爱奶龙（改名/去图）+ 经典奶龙（新装）
+
+### 可爱奶龙（原 nailong，id 不变）
+- displayName 「奶龙」→ **「可爱奶龙」**；
+- 按用户要求**弃用 01_classic_stand_front.png**：build 脚本 idle 基准改 02_stand_front，
+  该姿势从 mapping/stems 中移除（44 张其余姿势不变）。
+
+### 经典奶龙（新增 pack，id=classic-nailong）
+- 用户提供 classic_nailong_verified_24.zip：24 张 1536² 白底 RGB 验证姿势；
+- **够用性结论**：够。缺口如实标注——跑步仅 1 个跑姿（10_run_right）→ 合成 8 帧循环；
+  跳跃仅 1 张（24_jump_happy）→ 合成 5 帧 squash-stretch；**无哭脸/生气** →
+  failed 行用闷气/委屈组（arms_crossed ×2 + hands_on_hips + belly_hold ×2 + hands_clasped）；
+- 映射：idle=站立单姿势呼吸；waving=wave/wave_other_side/arm_extended/open_arms；
+  waiting=sit/yawn/thinking/clasped/belly_hold/cup_cheeks；review=thumbs_up/heart/
+  thinking/clasped/wink/cup_cheeks；
+- 构建脚本重构为**双包参数化**（PACKS dict：nailong + classic-nailong 一次命令全建）；
+- registry 自动发现 → **17 个角色包**；测试更新（改名断言 + 经典包 2 项）。
+
+### 提示（给用户）
+- 想要经典奶龙动画更丰富：补「哭/生气 ×4、跑步循环 ×4-8、跳跃 ×3」即可满配。
