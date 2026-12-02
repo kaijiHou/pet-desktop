@@ -350,3 +350,12 @@
   failed=真哭+真生气+闷气组 8 帧；
 - **抠图补规则**：用户新图带地面灰影 → matte 增加"低饱和中明度"候选（sat<0.12 且
   0.55<val≤0.93，border 泛洪移除），脚下灰印清零；眼白(val=1)与奶白肚皮(sat=0.33)不受影响。
+
+## 2026-12-02（拖动消失修复，进行中）
+- 复现证据：隔离探针调用真实 mouseMoveEvent，经典奶龙 running_l 的 8 帧 alpha bbox 全为 None；原始图集第 2 行与第 7 行为空。直接原因是 build_nailong_pack.py 在 mapping 写入 running_r 后又以「running_r 不存在」为生成左跑的条件，分支永远不执行。
+- character_v4/atlas.py：仅在加载内存中对整行透明的 running_l 镜像右跑、对空 running 复用右跑；已有有效行保持原样，绝不改写 data/characters。
+- scripts/build_nailong_pack.py：在映射完成后统一补齐派生行，并断言九行动画齐全。本次不重建已安装角色包。
+- pet_window.py：启动、拖动和松开保存共用实际屏幕可用区域钳位，保留合法负坐标副屏；不用外接屏矩形包围盒冒充真实桌面，支持相邻屏幕跨缝，拒绝屏幕间空洞。
+- 初验：新增几何/拖动保存重载/透明行兼容/构建脚本回归与既有奶龙校验，17 passed。Windows 原生探针显示 x=-1920、isVisible=True、running_l 八帧全部非空，角色留在左副屏边界。探针只在 .tmp 产生展示证据，没有实例化用户数据服务。
+- 用户确认无须补图；后续完成隔离回归、仅暂存本次 hunk、重启和网站经典奶龙展示替换后在本节补验收。
+- 扩大隔离回归：100 passed in 24.52s（角色清单/导入/atlas/状态机/动画元数据与选择、V4.7动态窗口、V5.0回退和缩放、V5.4速度、新增拖动回归）；config/reminders/pocket/destinations/ui_skins/wage 六面全部重定向 .tmp。全量尝试在 22% 后长时间无进度已中止，未声称全量通过，图库历史两项不修。

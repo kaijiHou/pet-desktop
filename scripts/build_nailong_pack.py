@@ -195,17 +195,16 @@ def build(slug: str, cfg: dict) -> None:
     if "synth" in cfg:
         run_r = synth_run(pose(cfg["synth"]["running_r"]), 8)
         rows["running_r"] = run_r
-        rows["running_l"] = [f.transpose(Image.FLIP_LEFT_RIGHT) for f in run_r]
         rows["jumping"] = synth_jump(pose(cfg["synth"]["jumping"]))
-        rows["running"] = run_r[:6]
     for name, frames in cfg["mapping"].items():
         need = CODEX_V1_ROWS[name][1]
         assert len(frames) == need, f"{slug}/{name}: {len(frames)} != {need}"
         rows[name] = [pose(s) for s in frames]
-    if "running_r" not in rows:  # the cute pack uses a real 8-frame run cycle
-        run_r = [pose(s) for s in cfg["mapping"]["running_r"]]
-        rows["running_r"] = run_r
-        rows["running_l"] = [f.transpose(Image.FLIP_LEFT_RIGHT) for f in run_r]
+    # Derive these AFTER mapped poses are loaded; running_r already exists.
+    run_r = rows["running_r"]
+    rows.setdefault("running_l", [f.transpose(Image.FLIP_LEFT_RIGHT) for f in run_r])
+    rows.setdefault("running", run_r[:CODEX_V1_ROWS["running"][1]])
+    assert set(rows) == set(CODEX_V1_ROWS), f"{slug}: missing animation rows"
 
     sheet = Image.new("RGBA", (CODEX_CELL_W * 8, CODEX_CELL_H * 9), (0, 0, 0, 0))
     for name, frames in rows.items():

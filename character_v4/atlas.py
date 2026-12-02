@@ -65,6 +65,22 @@ class SpritesheetAtlas:
                 frames.append(QPixmap.fromImage(cell))
             self._frames[anim_name] = frames
             self._frame_ms[anim_name] = 200 if anim_name == "idle" else 150
+        # Older locally generated packs omitted derived run rows. Repair in
+        # memory only: keep the user's installed atlas and valid artwork intact.
+        alpha = self._pil_image.getchannel("A")
+        def has_pixels(name):
+            row, count = rows[name]
+            return alpha.crop((0, row * CODEX_CELL_H,
+                               count * CODEX_CELL_W, (row + 1) * CODEX_CELL_H)).getbbox() is not None
+        if has_pixels("running_r"):
+            if not has_pixels("running_l"):
+                self._frames["running_l"] = [
+                    QPixmap.fromImage(frame.toImage().mirrored(True, False))
+                    for frame in self._frames["running_r"]]
+                LOGGER.warning("Empty running_l row; using mirrored running_r in memory")
+            if not has_pixels("running"):
+                self._frames["running"] = self._frames["running_r"][:rows["running"][1]]
+                LOGGER.warning("Empty running row; using running_r in memory")
         LOGGER.info("Extracted frames: %s", {k: len(v) for k, v in self._frames.items()})
 
     def get_frame(self, animation: str, frame_idx: int) -> Optional[QPixmap]:

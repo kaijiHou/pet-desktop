@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from PyQt5.QtCore import Qt, QTimer, QPoint, QRect, QSize, pyqtSignal, QThread, QUrl
 from PyQt5.QtGui import (QPainter, QPixmap, QImage, QFont, QColor, QPen, QBrush,
-    QPainterPath, QFontMetrics, QCursor, QIcon, QTransform)
+    QPainterPath, QFontMetrics, QCursor, QIcon, QTransform, QRegion)
 from PyQt5.QtGui import QDesktopServices
 from PyQt5.QtWidgets import (QApplication, QWidget, QMenu, QAction, QSystemTrayIcon,
     QDialog, QVBoxLayout, QLabel, QPushButton, QHBoxLayout, QSlider, QScrollArea, QFrame)
@@ -31,6 +31,23 @@ from ui.modern import ModernDialog, PrimaryButton, SecondaryButton, Card, Sectio
 
 LOGGER = logging.getLogger("pet.window")
 drop_log = logging.getLogger("pet.dnd")
+
+
+def clamp_pet_position(position, size, available_areas):
+    """Keep the window within real desktop regions, including negative monitors."""
+    areas = [area for area in available_areas if not area.isEmpty()]
+    if not areas:
+        return QPoint(position)
+    desktop = QRegion()
+    for area in areas:
+        desktop = desktop.united(QRegion(area))
+    if QRegion(QRect(position, size)).subtracted(desktop).isEmpty():
+        return QPoint(position)
+    candidates = [QPoint(
+        max(area.left(), min(position.x(), area.left() + max(0, area.width() - size.width()))),
+        max(area.top(), min(position.y(), area.top() + max(0, area.height() - size.height()))))
+        for area in areas]
+    return min(candidates, key=lambda p: (p.x() - position.x()) ** 2 + (p.y() - position.y()) ** 2)
 
 
 class SettingsDialog(ModernDialog):
@@ -733,20 +750,21 @@ class PetWindow(QWidget):
         painter.drawText(ta, Qt.TextWordWrap | Qt.AlignLeft | Qt.AlignTop, self._bubble_display)
 
     def _load_position(self):
-        screen = QApplication.primaryScreen().geometry()
+        screen = QApplication.primaryScreen().availableGeometry()
         x, y = self.config.get("pet_x", -1), self.config.get("pet_y", -1)
-        # 自愈护栏：宠物必须落在可见桌面内——任何会话写坏 pet_x/pet_y（比如
-        # 屏幕外坐标）都不至于把宠物弄丢；越界即钳回主屏右下并写回配置。
-        virtual = QRect()
-        for s in QApplication.screens():
-            virtual = virtual.united(s.geometry())
-        if x < 0 or y < 0 or not virtual.contains(QPoint(x + self.width() // 2,
-                                                          y + self.height() // 2)):
-            x = screen.width() - self.width() - 20
-            y = screen.height() - self.height() - 60
-            self.config.set("pet_x", x)
-            self.config.set("pet_y", y)
-        self.move(x, y)
+        position = QPoint(x, y)
+        if (x, y) == (-1, -1):
+            position = QPoint(screen.right() + 1 - self.width() - 20,
+                              screen.bottom() + 1 - self.height() - 60)
+        position = self._clamp_position(position)
+        if (position.x(), position.y()) != (x, y):
+            self.config.set("pet_x", position.x())
+            self.config.set("pet_y", position.y())
+        self.move(position)
+
+    def _clamp_position(self, position):
+        return clamp_pet_position(position, self.size(),
+                                  [screen.availableGeometry() for screen in QApplication.screens()])
 
     def paintEvent(self, event):
         try:
@@ -848,7 +866,7 @@ class PetWindow(QWidget):
                 self._dragging = True
                 self._drag_pos = event.globalPos() - self.frameGeometry().topLeft()
             if self._dragging:
-                self.move(event.globalPos() - self._drag_pos)
+                self.move(self._clamp_position(event.globalPos() - self._drag_pos))
                 self._last_activity = time.time()
                 if self.dynamic_renderer and self.dynamic_renderer.is_loaded:
                     dx = event.globalPos().x() - self._press_pos.x()
@@ -866,6 +884,7 @@ class PetWindow(QWidget):
             if self._dragging:
                 self._dragging = False
                 self._last_drag_direction = None
+                self.move(self._clamp_position(self.pos()))
                 self.config.set("pet_x", self.x())
                 self.config.set("pet_y", self.y())
                 if self.dynamic_renderer and self.dynamic_renderer.is_loaded:
