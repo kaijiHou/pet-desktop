@@ -261,6 +261,12 @@ class SettingsDialog(ModernDialog):
             self._work["selected_character_id"] = dlg.selected_id
             self._work["character_mode"] = "dynamic_pack"
             self._work["character_image"] = ""
+            # Persist immediately: the pet already live-previews the new
+            # character, so a later settings-open must not show the old name
+            # (snapshot _work alone is discarded when settings is cancelled).
+            self.config.set("selected_character_id", dlg.selected_id)
+            self.config.set("character_mode", "dynamic_pack")
+            self.config.set("character_image", "")
             self._refresh_preview()
             if self.parent() and hasattr(self.parent(), "preview_dynamic_character"):
                 self.parent().preview_dynamic_character(dlg.selected_id)

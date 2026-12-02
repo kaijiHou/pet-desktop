@@ -25,6 +25,7 @@ from character_v4.manifest import CODEX_CELL_H, CODEX_CELL_W, CODEX_V1_ROWS
 POSES = ROOT / ".tmp" / "nailong-82-poses"
 PACK = ROOT / "data" / "characters" / "nailong"
 MAX_W, MAX_H = 178, 198
+IDLE_BASE = "01_classic_stand_front"
 BASE_Y = 205
 
 # Codex row -> source pose stems (real pose variety per row; counts must
@@ -61,7 +62,7 @@ def matte(rgb: np.ndarray) -> Image.Image:
     if nc > 1:
         sizes = ndimage.sum(alpha, lblc, range(1, nc + 1))
         alpha = lblc == (int(sizes.argmax()) + 1)
-    core = ndimage.binary_erosion(alpha, iterations=1)
+    core = ndimage.binary_erosion(alpha, iterations=2)
     # repaint the 1px fringe ring with nearest core color (kills white rim)
     dist, (iy, ix) = ndimage.distance_transform_edt(~core, return_indices=True)
     ring = alpha & ~core
@@ -75,16 +76,32 @@ def matte(rgb: np.ndarray) -> Image.Image:
     return Image.fromarray(out, "RGBA")
 
 
-def normalize(stamp: Image.Image) -> Image.Image:
+def fit_scale(stamp: Image.Image) -> float:
+    bbox = stamp.getbbox()
+    w, h = bbox[2] - bbox[0], bbox[3] - bbox[1]
+    return min(MAX_W / w, MAX_H / h)
+
+
+def normalize(stamp: Image.Image, scale: float, dy: int = 0) -> Image.Image:
+    """One COMMON scale for every pose (no per-frame size equalisation — that
+    shimmering made the pet dizzy); feet on BASE_Y, bbox centred."""
     bbox = stamp.getbbox()
     cut = stamp.crop(bbox)
     w, h = cut.size
-    scale = min(MAX_W / w, MAX_H / h)
     cut = cut.resize((max(1, int(w * scale)), max(1, int(h * scale))), Image.LANCZOS)
     w, h = cut.size
     canvas = Image.new("RGBA", (CODEX_CELL_W, CODEX_CELL_H), (0, 0, 0, 0))
-    canvas.alpha_composite(cut, ((CODEX_CELL_W - w) // 2, BASE_Y - h))
+    canvas.alpha_composite(cut, ((CODEX_CELL_W - w) // 2, BASE_Y - h + dy))
     return canvas
+
+
+def bob(frame: Image.Image, dy: int) -> Image.Image:
+    """Shift a placed frame inside its cell (calm idle breathing)."""
+    if not dy:
+        return frame
+    out = Image.new("RGBA", frame.size, (0, 0, 0, 0))
+    out.alpha_composite(frame, (0, dy))
+    return out
 
 
 def load_pose(stem: str) -> Image.Image:
@@ -92,19 +109,25 @@ def load_pose(stem: str) -> Image.Image:
 
 
 def main():
-    cache = {}
+    # gather every mapped stem once, matte, compute ONE global scale
+    stems = set(MAPPING["running_r"])
+    for name in ("waving", "jumping", "failed", "waiting", "running", "review"):
+        stems.update(MAPPING[name])
+    stems.add(IDLE_BASE)
+    mattes = {s: load_pose(s) for s in stems}
+    scale = min(fit_scale(m) for m in mattes.values())
 
-    def pose(stem):
-        if stem not in cache:
-            cache[stem] = normalize(load_pose(stem))
-        return cache[stem]
+    def pose(stem, dy=0):
+        return normalize(mattes[stem], scale, dy)
 
     run_r = [pose(s) for s in MAPPING["running_r"]]
     rows = {}
-    for name in ("idle", "waving", "jumping", "failed", "waiting", "running", "review"):
+    for name in ("waving", "jumping", "failed", "waiting", "running", "review"):
         frames = MAPPING[name]
         assert len(frames) == CODEX_V1_ROWS[name][1], f"{name}: {len(frames)}"
         rows[name] = [pose(s) for s in frames]
+    # idle: single calm pose + gentle breathing (pose-swapping looked dizzy)
+    rows["idle"] = [bob(pose(IDLE_BASE), dy) for dy in (0, -2, -4, -4, -2, 0)]
     rows["running_r"] = run_r
     rows["running_l"] = [f.transpose(Image.FLIP_LEFT_RIGHT) for f in run_r]
 
@@ -128,7 +151,7 @@ def main():
         '}\n',
         encoding="utf-8",
     )
-    print(f"sheet + pet.json written to {PACK} ({len(cache)} poses matted)")
+    print(f"sheet + pet.json written to {PACK} ({len(mattes)} poses matted, scale={scale:.3f})")
 
 
 if __name__ == "__main__":
