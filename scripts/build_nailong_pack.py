@@ -33,7 +33,12 @@ BASE_Y = 205
 def matte(rgb: np.ndarray) -> Image.Image:
     """White-canvas -> RGBA stamp: border flood, hole fill, largest body,
     2px fringe repaint from core, feathered edge."""
-    bg = (rgb >= 235).all(axis=2)
+    mx = rgb.max(axis=2).astype(float)
+    mn = rgb.min(axis=2).astype(float)
+    sat = (mx - mn) / np.maximum(mx, 1)
+    val = mx / 255.0
+    # white bg OR soft grey ground shadow (low-sat, mid-value) -> removable
+    bg = (rgb >= 235).all(axis=2) | ((sat < 0.12) & (val > 0.55) & (val <= 0.93))
     lbl, _ = ndimage.label(bg)
     border = set(lbl[0, :]) | set(lbl[-1, :]) | set(lbl[:, 0]) | set(lbl[:, -1])
     bg_mask = np.isin(lbl, list(border - {0}))
@@ -144,15 +149,18 @@ PACKS = {
         "out": ROOT / "data" / "characters" / "classic-nailong",
         "id": "classic-nailong",
         "name": "经典奶龙",
-        "desc": "经典奶龙 — 24张验证白底姿势图；跑步/跳跃由单姿势合成循环，沮丧用闷气/委屈组"
-                "（该批无哭脸）；见 docs/CHANGES.md",
+        "desc": "经典奶龙 — 24张验证姿势 + 用户补的6帧真跑步/2帧跳跃/真哭脸/真生气；"
+                "跑步8帧循环、跳跃5帧、沮丧用真哭+生气+闷气组；见 docs/CHANGES.md",
         "idle_base": "01_stand_front",
-        "synth": {"running_r": "10_run_right", "jumping": "24_jump_happy"},
         "mapping": {
+            "running_r": ["25_run_a", "26_run_b", "27_run_c", "28_run_d",
+                          "29_run_e", "30_run_f", "25_run_a", "26_run_b"],
             "waving": ["09_wave", "16_wave_other_side", "07_arm_extended", "21_open_arms"],
-            "failed": ["04_arms_crossed", "17_arms_crossed_tilt", "14_hands_on_hips",
-                       "12_belly_hold_left", "15_belly_hold_right", "08_hands_clasped",
-                       "04_arms_crossed", "17_arms_crossed_tilt"],
+            "jumping": ["31_jump_a", "32_jump_b", "24_jump_happy",
+                        "31_jump_a", "32_jump_b"],
+            "failed": ["33_cry", "34_angry", "04_arms_crossed", "17_arms_crossed_tilt",
+                       "14_hands_on_hips", "12_belly_hold_left", "15_belly_hold_right",
+                       "08_hands_clasped"],
             "waiting": ["23_sit_front", "22_yawn", "06_thinking",
                         "08_hands_clasped", "12_belly_hold_left", "20_cup_cheeks"],
             "review": ["19_thumbs_up", "18_hand_heart", "06_thinking",
